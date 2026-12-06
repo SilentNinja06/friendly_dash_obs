@@ -120,7 +120,7 @@
 
 /* ========================= GEOMETRIC SLATE ========================= */
 /* Geometric's shapes (zero radius, thick rules, uppercase) in greys and muted
- * blues. Warnings stay distinguishable but desaturated. */
+ * blues. Warnings (overdue, carried over) are a soft pastel pink, no yellow. */
 .dash-root[data-theme="geometric-slate"] {
 	--dash-radius: 0px;
 	--dash-rule-weight: 2px;
@@ -134,13 +134,13 @@
 	--dash-bg: #e4e6ea; --dash-surface: #ffffff; --dash-surface-alt: #eceef1;
 	--dash-text: #1b1f25; --dash-text-muted: #59606a; --dash-border: #d2d6dc;
 	--dash-accent: #3f5f84; --dash-accent-2: #6b7480; --dash-accent-3: #56789b;
-	--dash-warning: #7a6f55; --dash-danger: #9a4b4b; --dash-on-accent: #ffffff;
+	--dash-warning: #8f5266; --dash-danger: #9a4b4b; --dash-on-accent: #ffffff;
 }
 .theme-dark .dash-root[data-theme="geometric-slate"] {
 	--dash-bg: #111418; --dash-surface: #1b1f25; --dash-surface-alt: #23282f;
 	--dash-text: #e4e8ee; --dash-text-muted: #939ba6; --dash-border: #2f353e;
 	--dash-accent: #7f9cc0; --dash-accent-2: #8d96a2; --dash-accent-3: #6688ab;
-	--dash-warning: #b0a585; --dash-danger: #c07a7a; --dash-on-accent: #111418;
+	--dash-warning: #d9a9b8; --dash-danger: #c07a7a; --dash-on-accent: #111418;
 }
 
 /* ------------------------------------------------------------------- shell */
