@@ -1,5 +1,5 @@
 /**
- * Theme catalogue (§3). Four themes, switched by a `data-theme` attribute on the
+ * Theme catalogue (§3). Themes, switched by a `data-theme` attribute on the
  * view root over a single `--dash-*` custom-property contract defined in
  * styles.css. **Panels never branch on the theme** — if a panel needs a colour,
  * it uses a token, never a conditional. So this module carries no hexes; it only
@@ -41,6 +41,11 @@ export const THEMES: ThemeDef[] = [
 		id: "geometric",
 		label: "Geometric",
 		blurb: "Bold and graphic — vermilion, ochre, and cobalt blocks with sharp edges and thick rules.",
+	},
+	{
+		id: "geometric-slate",
+		label: "Geometric Slate",
+		blurb: "Geometric's sharp edges and thick rules, toned down: soft greys and muted, dusty blues in place of the oranges and yellows.",
 	},
 ];
 

@@ -126,15 +126,16 @@ Without `text` (or `summary`), each opens the matching window instead.
 
 ## Themes
 
-Four themes, switched live in settings over a single design-token contract, so
+Themes, switched live in settings over a single design-token contract, so
 panels never know which theme is active:
 
 - **Sleek Modern** — clean, near-monochrome, one deep-green accent (default).
 - **Pastel / Floral** — soft rose, sage, and lavender on cream.
 - **Mellow** — a muted violet/orange/blue dark dusk.
 - **Geometric** — bold Bauhaus blocks with sharp edges.
+- **Geometric Slate** — Geometric's shapes in soft greys and muted blues.
 
-Muted body text was checked to WCAG AA contrast in all four.
+Muted body text was checked to WCAG AA contrast in each.
 
 ## The Verse of the Day scheme
 
