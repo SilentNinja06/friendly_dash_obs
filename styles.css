@@ -119,8 +119,8 @@
 }
 
 /* ========================= GEOMETRIC SLATE ========================= */
-/* Geometric's shapes (zero radius, thick rules, uppercase) in greys and muted
- * blues. Warnings (overdue, carried over) are a soft pastel pink, no yellow. */
+/* Geometric's shapes (zero radius, thick rules, uppercase) on neutral grey
+ * cards with soft grey (not white) text, and muted blues. Warnings (overdue, carried over) are a soft pastel pink, no yellow. */
 .dash-root[data-theme="geometric-slate"] {
 	--dash-radius: 0px;
 	--dash-rule-weight: 2px;
@@ -131,16 +131,16 @@
 	--dash-cal-1: #3f5f84; --dash-cal-2: #8a939e; --dash-cal-3: #6f8fb3; --dash-cal-4: #6d8580;
 	--dash-cal-5: #2f4a6b; --dash-cal-6: #a5aeb9; --dash-cal-7: #56789b; --dash-cal-8: #7b7f99;
 	/* light */
-	--dash-bg: #e4e6ea; --dash-surface: #ffffff; --dash-surface-alt: #eceef1;
-	--dash-text: #1b1f25; --dash-text-muted: #59606a; --dash-border: #d2d6dc;
+	--dash-bg: #dfe0e2; --dash-surface: #f2f3f4; --dash-surface-alt: #e8e9eb;
+	--dash-text: #2b2e33; --dash-text-muted: #5a5f66; --dash-border: #cfd1d4;
 	--dash-accent: #3f5f84; --dash-accent-2: #6b7480; --dash-accent-3: #56789b;
 	--dash-warning: #8f5266; --dash-danger: #9a4b4b; --dash-on-accent: #ffffff;
 }
 .theme-dark .dash-root[data-theme="geometric-slate"] {
-	--dash-bg: #111418; --dash-surface: #1b1f25; --dash-surface-alt: #23282f;
-	--dash-text: #e4e8ee; --dash-text-muted: #939ba6; --dash-border: #2f353e;
+	--dash-bg: #161718; --dash-surface: #222325; --dash-surface-alt: #2a2b2e;
+	--dash-text: #c4c7cc; --dash-text-muted: #92969d; --dash-border: #37393c;
 	--dash-accent: #7f9cc0; --dash-accent-2: #8d96a2; --dash-accent-3: #6688ab;
-	--dash-warning: #d9a9b8; --dash-danger: #c07a7a; --dash-on-accent: #111418;
+	--dash-warning: #d9a9b8; --dash-danger: #c07a7a; --dash-on-accent: #161718;
 }
 
 /* ------------------------------------------------------------------- shell */

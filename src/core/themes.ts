@@ -45,7 +45,7 @@ export const THEMES: ThemeDef[] = [
 	{
 		id: "geometric-slate",
 		label: "Geometric Slate",
-		blurb: "Geometric's sharp edges and thick rules, toned down: soft greys and muted, dusty blues, with pastel pink for anything overdue. No oranges or yellows.",
+		blurb: "Geometric's sharp edges and thick rules, toned down: neutral grey cards, soft grey text and muted, dusty blues, with pastel pink for anything overdue. No oranges or yellows.",
 	},
 ];
 
