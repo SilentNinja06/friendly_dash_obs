@@ -73,4 +73,9 @@ jobs:
               --title "$VERSION" \
               --notes "Daily Dashboard $VERSION — install via BRAT, or copy main.js, manifest.json, and styles.css into .obsidian/plugins/daily-dash/."
           fi
-          gh release upload "$VERSION" main.js manifest.json styles.css --clobber
+          # A just-created release can briefly read as "not found"; retry.
+          for i in 1 2 3 4 5; do
+            gh release upload "$VERSION" main.js manifest.json styles.css --clobber && exit 0
+            sleep $((i * 3))
+          done
+          exit 1
