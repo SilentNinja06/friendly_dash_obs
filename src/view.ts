@@ -5,6 +5,7 @@ import type { DashSettings } from "./settings";
 import { Panel, PanelContext, RefreshReason } from "./panels/types";
 import { createPanels } from "./panels/registry";
 import { friendlyCompanion } from "./companion";
+import { ArrangeMode, packGrid } from "./arrangeMode";
 
 export const VIEW_TYPE_DASH = "daily-dashboard";
 
@@ -26,6 +27,8 @@ export class DashView extends ItemView {
 	/** The phone tab currently shown. Kept on the view so a refresh never bumps
 	 * you back to the first tab. */
 	private activeTabId: string | null = null;
+	private arranging: ArrangeMode | null = null;
+	private unpack: (() => void) | null = null;
 
 	constructor(leaf: WorkspaceLeaf, private plugin: DailyDashPlugin) {
 		super(leaf);
@@ -87,6 +90,10 @@ export class DashView extends ItemView {
 	}
 
 	private teardown(): void {
+		this.arranging?.destroy();
+		this.arranging = null;
+		this.unpack?.();
+		this.unpack = null;
 		for (const m of this.mounted) {
 			try {
 				m.panel.unmount?.();
@@ -129,6 +136,7 @@ export class DashView extends ItemView {
 		if (layout.configured) {
 			this.grid.addClass("dash-grid-cols");
 			this.grid.style.setProperty("--dash-cols", String(layout.columns));
+			this.unpack = packGrid(this.grid);
 		}
 
 		for (const panel of panels) {
@@ -184,9 +192,45 @@ export class DashView extends ItemView {
 		brand.appendChild(dashMark());
 		brand.createDiv({ cls: "dash-brand-name", text: "Daily Dashboard" });
 
-		const refresh = header.createEl("button", { cls: "dash-icon-btn", attr: { "aria-label": "Refresh" } });
+		const tools = header.createDiv({ cls: "dash-topbar-tools" });
+		const arrange = tools.createEl("button", { cls: "dash-icon-btn", attr: { "aria-label": "Arrange cards" } });
+		setIcon(arrange, "move");
+		arrange.addEventListener("click", () => this.startArrange());
+		const refresh = tools.createEl("button", { cls: "dash-icon-btn", attr: { "aria-label": "Refresh" } });
 		setIcon(refresh, "refresh-cw");
 		refresh.addEventListener("click", () => void this.refreshPanels("manual"));
+	}
+
+	/** Drag to move and resize cards. Saves through the same path as the
+	 * settings tab (settings + the synced layout file), and only on Done with a
+	 * real change. */
+	private startArrange(): void {
+		if (this.arranging || !this.grid) return;
+		const s = this.plugin.settings;
+		this.arranging = new ArrangeMode({
+			root: this.contentEl,
+			grid: this.grid,
+			cards: this.mounted.map((m) => ({ id: m.panel.id, host: m.host, title: m.panel.title })),
+			model: { order: [...s.panelOrder], columns: { ...s.panelColumns }, spans: { ...s.panelSpans } },
+			configured: this.grid.hasClass("dash-grid-cols"),
+			wide: window.matchMedia("(min-width: 700px)").matches,
+			onDone: (m, changed) => {
+				this.arranging = null;
+				void (async () => {
+					if (changed) {
+						s.panelOrder = m.order;
+						s.panelColumns = m.columns;
+						s.panelSpans = m.spans;
+						await this.plugin.persistLayout();
+					}
+					await this.build();
+				})();
+			},
+			onCancel: () => {
+				this.arranging = null;
+				void this.build();
+			},
+		});
 	}
 
 	private async mountPanel(panel: Panel, host: HTMLElement, ctx: PanelContext): Promise<void> {

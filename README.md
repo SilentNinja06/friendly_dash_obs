@@ -75,6 +75,12 @@ Nothing is deleted, and nothing you were using disappears:
 - New look: a new default theme, **Midnight**, and a quieter frame for every
   theme. Your chosen theme is kept.
 
+### Arranging cards
+
+Tap the move button (next to refresh) to arrange the dashboard. Drag a card by its handle to move it. On a wider screen, you can drop it into any of three columns, and drag its right edge to make it one, two or three columns wide. **Done** saves, **Cancel** or Esc leaves everything as it was. Nothing is saved unless something changed. On a phone it reorders cards; the phone always shows them one under another.
+
+It changes the same order, columns and widths as the settings, so they sync like the rest of the layout.
+
 ### Tabs (phone and desktop)
 
 The dashboard can be split into tabs (e.g. *Today*, *Home*, *Notes*) instead of

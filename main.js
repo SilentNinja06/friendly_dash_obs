@@ -29,7 +29,7 @@ __export(main_exports, {
   default: () => DailyDashPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian45 = require("obsidian");
+var import_obsidian46 = require("obsidian");
 
 // src/settings.ts
 var import_obsidian41 = require("obsidian");
@@ -7109,7 +7109,7 @@ var DashSettingTab = class extends import_obsidian41.PluginSettingTab {
       });
     });
     new import_obsidian41.Setting(containerEl).setName("Panels").setDesc(
-      "Every panel is a separate module \u2014 turn on only the ones you want, and reorder them. On the desktop you can also put each panel in a column (1\u20133) and give it a span; leave everything at column 1 for the default packed layout. A phone always stacks panels in this order."
+      "Every panel is a separate module \u2014 turn on only the ones you want, and reorder them. On the desktop you can also put each panel in a column (1\u20133) and give it a span; leave everything at column 1 for the default packed layout. A phone always stacks panels in this order. You can also do this by dragging: tap the move button at the top of the dashboard."
     ).setHeading();
     const list = containerEl.createDiv({ cls: "dash-settings-panel-list" });
     const renderList = () => {
@@ -7787,7 +7787,7 @@ function interactionsForDate(content, date) {
 }
 
 // src/view.ts
-var import_obsidian43 = require("obsidian");
+var import_obsidian44 = require("obsidian");
 
 // src/companion.ts
 function friendlyCompanion(bridge) {
@@ -7805,9 +7805,314 @@ function friendlyCompanion(bridge) {
   };
 }
 
+// src/arrangeMode.ts
+var import_obsidian43 = require("obsidian");
+
+// src/core/arrange.ts
+var MAX_COLS = 3;
+var clamp2 = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+function copyArrangement(a) {
+  return { order: [...a.order], columns: { ...a.columns }, spans: { ...a.spans } };
+}
+function moveId(order, id, targetId, after) {
+  if (!order.includes(id)) return [...order];
+  const out = order.filter((x) => x !== id);
+  const at = targetId === null ? -1 : out.indexOf(targetId);
+  if (at < 0) out.push(id);
+  else out.splice(at + (after ? 1 : 0), 0, id);
+  return out;
+}
+function columnOf(a, id) {
+  var _a;
+  return clamp2(Math.round((_a = a.columns[id]) != null ? _a : 1), 1, MAX_COLS);
+}
+function spanOf(a, id) {
+  var _a;
+  return clamp2(Math.round((_a = a.spans[id]) != null ? _a : 1), 1, MAX_COLS - columnOf(a, id) + 1);
+}
+function lastInColumn(a, visible, col) {
+  let last = null;
+  for (const id of a.order) if (visible.includes(id) && columnOf(a, id) === col) last = id;
+  return last;
+}
+function columnAt(x, left, width, gap, cols) {
+  const track = (width + gap) / cols;
+  return clamp2(Math.floor((x - left + gap / 2) / track) + 1, 1, cols);
+}
+function spanFor(x, left, width, gap, cols, column) {
+  return clamp2(columnAt(x, left, width, gap, cols) - column + 1, 1, cols - column + 1);
+}
+function freezeColumns(a, lefts, gridLeft, gridWidth, visualCols) {
+  const out = copyArrangement(a);
+  const n = Math.max(1, visualCols);
+  for (const [id, left] of Object.entries(lefts)) {
+    out.columns[id] = clamp2(Math.floor((left - gridLeft + 2) / (gridWidth / n)) + 1, 1, MAX_COLS);
+    out.spans[id] = 1;
+  }
+  return out;
+}
+function rowSpan(h, gap, unit) {
+  return Math.max(1, Math.ceil((h + gap) / unit));
+}
+function sameArrangement(a, b, visible) {
+  const oa = a.order.filter((id) => visible.includes(id)).join("|");
+  const ob = b.order.filter((id) => visible.includes(id)).join("|");
+  if (oa !== ob) return false;
+  return visible.every((id) => columnOf(a, id) === columnOf(b, id) && spanOf(a, id) === spanOf(b, id));
+}
+
+// src/arrangeMode.ts
+var ROW_UNIT = 4;
+function packGrid(grid) {
+  const gapOf = () => parseFloat(getComputedStyle(grid).columnGap) || 14;
+  const fit = (el) => {
+    if (!el.classList.contains("dash-panel")) return;
+    el.style.gridRowEnd = `span ${rowSpan(el.offsetHeight, gapOf(), ROW_UNIT)}`;
+  };
+  const ro = new ResizeObserver((entries) => {
+    for (const e of entries) fit(e.target);
+  });
+  const watch = () => {
+    for (const el of Array.from(grid.children)) if (el.classList.contains("dash-panel")) ro.observe(el);
+  };
+  watch();
+  const mo = new MutationObserver(() => watch());
+  mo.observe(grid, { childList: true });
+  return () => {
+    ro.disconnect();
+    mo.disconnect();
+    for (const el of Array.from(grid.children)) el.style.gridRowEnd = "";
+  };
+}
+var ArrangeMode = class {
+  constructor(o) {
+    this.o = o;
+    this.guides = null;
+    this.ghost = null;
+    this.unpack = null;
+    this.scrollRaf = 0;
+    this.scrollDir = 0;
+    this.cleanups = [];
+    this.visible = o.cards.filter((c) => !c.host.hasClass("dash-panel-absent")).map((c) => c.id);
+    let model = copyArrangement(o.model);
+    if (o.wide && !o.configured) {
+      const g = o.grid.getBoundingClientRect();
+      const lefts = {};
+      for (const c of o.cards) if (this.visible.includes(c.id)) lefts[c.id] = c.host.getBoundingClientRect().left;
+      const cols = new Set(Object.values(lefts).map((l) => Math.round(l))).size;
+      model = freezeColumns(model, lefts, g.left, g.width, Math.min(MAX_COLS, cols));
+    }
+    this.model = model;
+    this.baseline = copyArrangement(model);
+    o.root.addClass("dash-arranging");
+    this.bar = this.buildBar();
+    o.grid.before(this.bar);
+    if (o.wide) {
+      o.grid.addClass("dash-grid-cols");
+      o.grid.style.setProperty("--dash-cols", String(MAX_COLS));
+      this.guides = createDiv({ cls: "dash-arrange-guides" });
+      o.grid.prepend(this.guides);
+      for (let i = 0; i < MAX_COLS; i++) this.guides.createDiv({ cls: "dash-arrange-guide" });
+      this.unpack = packGrid(o.grid);
+    }
+    this.drop = o.grid.createDiv({ cls: "dash-arrange-drop" });
+    for (const c of o.cards) this.decorate(c);
+    this.apply();
+    const onKey = (e) => {
+      if (e.key === "Escape") this.cancel();
+    };
+    document.addEventListener("keydown", onKey);
+    this.cleanups.push(() => document.removeEventListener("keydown", onKey));
+  }
+  destroy() {
+    var _a, _b, _c, _d;
+    for (const f of this.cleanups.splice(0)) f();
+    (_a = this.unpack) == null ? void 0 : _a.call(this);
+    cancelAnimationFrame(this.scrollRaf);
+    (_b = this.ghost) == null ? void 0 : _b.remove();
+    this.bar.remove();
+    (_c = this.guides) == null ? void 0 : _c.remove();
+    this.drop.remove();
+    this.o.root.removeClass("dash-arranging");
+    for (const c of this.o.cards) (_d = c.host.querySelector(":scope > .dash-arrange-overlay")) == null ? void 0 : _d.remove();
+  }
+  done() {
+    const changed = !sameArrangement(this.model, this.baseline, this.visible);
+    this.destroy();
+    this.o.onDone(this.model, changed);
+  }
+  cancel() {
+    this.destroy();
+    this.o.onCancel();
+  }
+  buildBar() {
+    const bar = createDiv({ cls: "dash-arrange-bar" });
+    bar.createDiv({
+      cls: "dash-arrange-hint",
+      text: this.o.wide ? "Drag a card by its handle to move it, into any column. Drag its right edge to make it wider or narrower." : "Drag a card by its handle to move it."
+    });
+    const btns = bar.createDiv({ cls: "dash-arrange-btns" });
+    btns.createEl("button", { cls: "dash-btn", text: "Cancel" }).addEventListener("click", () => this.cancel());
+    btns.createEl("button", { cls: "dash-btn dash-btn-primary", text: "Done" }).addEventListener("click", () => this.done());
+    return bar;
+  }
+  decorate(c) {
+    const overlay = c.host.createDiv({ cls: "dash-arrange-overlay" });
+    const grip = overlay.createDiv({ cls: "dash-arrange-grip", attr: { "aria-label": `Move ${c.title}` } });
+    (0, import_obsidian43.setIcon)(grip.createSpan({ cls: "dash-arrange-grip-icon" }), "grip-vertical");
+    grip.createSpan({ cls: "dash-arrange-grip-title", text: c.title });
+    grip.addEventListener("pointerdown", (e) => this.startMove(e, c));
+    if (this.o.wide) {
+      const edge = overlay.createDiv({ cls: "dash-arrange-resize", attr: { "aria-label": `Resize ${c.title}` } });
+      edge.createDiv({ cls: "dash-arrange-resize-bar" });
+      edge.addEventListener("pointerdown", (e) => this.startResize(e, c));
+    }
+  }
+  /** Put the cards in model order and columns. */
+  apply() {
+    const byId = new Map(this.o.cards.map((c) => [c.id, c]));
+    const ordered = this.model.order.filter((id) => byId.has(id));
+    for (const id of ordered) this.o.grid.insertBefore(byId.get(id).host, this.drop);
+    if (!this.o.wide) return;
+    for (const id of ordered) {
+      const h = byId.get(id).host;
+      h.style.gridColumn = `${columnOf(this.model, id)} / span ${spanOf(this.model, id)}`;
+      const label = h.querySelector(".dash-arrange-grip-title");
+      const span = spanOf(this.model, id);
+      if (label) label.dataset.span = span > 1 ? `${span} wide` : "";
+    }
+  }
+  gap() {
+    return parseFloat(getComputedStyle(this.o.grid).columnGap) || 14;
+  }
+  // ------------------------------------------------------------- moving
+  startMove(e, c) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const grip = e.currentTarget;
+    grip.setPointerCapture(e.pointerId);
+    c.host.addClass("is-dragging");
+    this.ghost = this.o.root.createDiv({ cls: "dash-arrange-ghost", text: c.title });
+    let target = null;
+    const move = (ev) => {
+      var _a;
+      (_a = this.ghost) == null ? void 0 : _a.setCssStyles({ left: `${ev.clientX + 12}px`, top: `${ev.clientY + 12}px` });
+      target = this.hitTest(ev.clientX, ev.clientY, c.id);
+      this.showDrop(target);
+      this.autoScroll(ev.clientY);
+    };
+    const end = (ev) => {
+      var _a;
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", end);
+      grip.removeEventListener("pointercancel", end);
+      this.stopScroll();
+      c.host.removeClass("is-dragging");
+      (_a = this.ghost) == null ? void 0 : _a.remove();
+      this.ghost = null;
+      this.showDrop(null);
+      if (ev.type === "pointerup" && target) this.commitMove(c.id, target);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+  }
+  /** Where a drop at (x, y) would go: before/after a card, or the end of a column. */
+  hitTest(x, y, self) {
+    const g = this.o.grid.getBoundingClientRect();
+    const el = document.elementFromPoint(x, y);
+    const host = el == null ? void 0 : el.closest(".dash-panel");
+    if (host && host.parentElement === this.o.grid && host.dataset.panel && host.dataset.panel !== self) {
+      const r = host.getBoundingClientRect();
+      const id = host.dataset.panel;
+      return { id, after: y > r.top + r.height / 2, col: columnOf(this.model, id) };
+    }
+    if (x < g.left || x > g.right) return null;
+    if (!this.o.wide) return y > g.bottom - 40 ? { id: null, after: true, col: 1 } : null;
+    const col = columnAt(x, g.left, g.width, this.gap(), MAX_COLS);
+    const others = this.visible.filter((v) => v !== self);
+    const last = lastInColumn(this.model, others, col);
+    return { id: last, after: true, col };
+  }
+  showDrop(t) {
+    var _a, _b;
+    (_a = this.guides) == null ? void 0 : _a.querySelectorAll(".dash-arrange-guide").forEach((g2, i) => g2.toggleClass("is-target", !!t && this.o.wide && i + 1 === t.col));
+    if (!t || !t.id) {
+      this.drop.removeClass("is-shown");
+      return;
+    }
+    const host = (_b = this.o.cards.find((c) => c.id === t.id)) == null ? void 0 : _b.host;
+    if (!host) return void this.drop.removeClass("is-shown");
+    const g = this.o.grid.getBoundingClientRect();
+    const r = host.getBoundingClientRect();
+    const half = this.gap() / 2;
+    this.drop.addClass("is-shown");
+    this.drop.setCssStyles({
+      left: `${r.left - g.left}px`,
+      width: `${r.width}px`,
+      top: `${(t.after ? r.bottom + half : r.top - half) - g.top - 2}px`
+    });
+  }
+  commitMove(id, t) {
+    this.model.order = moveId(this.model.order, id, t.id, t.after);
+    if (this.o.wide) {
+      this.model.columns[id] = t.col;
+      this.model.spans[id] = Math.min(spanOf(this.model, id), MAX_COLS - t.col + 1);
+    }
+    this.apply();
+  }
+  autoScroll(y) {
+    const r = this.o.root.getBoundingClientRect();
+    const zone = 60;
+    this.scrollDir = y < r.top + zone ? -1 : y > r.bottom - zone ? 1 : 0;
+    if (this.scrollDir && !this.scrollRaf) {
+      const step = () => {
+        if (!this.scrollDir) {
+          this.scrollRaf = 0;
+          return;
+        }
+        this.o.root.scrollTop += this.scrollDir * 12;
+        this.scrollRaf = requestAnimationFrame(step);
+      };
+      this.scrollRaf = requestAnimationFrame(step);
+    }
+  }
+  stopScroll() {
+    this.scrollDir = 0;
+    cancelAnimationFrame(this.scrollRaf);
+    this.scrollRaf = 0;
+  }
+  // ----------------------------------------------------------- resizing
+  startResize(e, c) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const edge = e.currentTarget;
+    edge.setPointerCapture(e.pointerId);
+    c.host.addClass("is-resizing");
+    const col = columnOf(this.model, c.id);
+    const move = (ev) => {
+      const g = this.o.grid.getBoundingClientRect();
+      const span = spanFor(ev.clientX, g.left, g.width, this.gap(), MAX_COLS, col);
+      if (span !== spanOf(this.model, c.id)) {
+        this.model.spans[c.id] = span;
+        this.apply();
+      }
+    };
+    const end = () => {
+      edge.removeEventListener("pointermove", move);
+      edge.removeEventListener("pointerup", end);
+      edge.removeEventListener("pointercancel", end);
+      c.host.removeClass("is-resizing");
+    };
+    edge.addEventListener("pointermove", move);
+    edge.addEventListener("pointerup", end);
+    edge.addEventListener("pointercancel", end);
+  }
+};
+
 // src/view.ts
 var VIEW_TYPE_DASH = "daily-dashboard";
-var DashView = class extends import_obsidian43.ItemView {
+var DashView = class extends import_obsidian44.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -7815,6 +8120,8 @@ var DashView = class extends import_obsidian43.ItemView {
     /** The phone tab currently shown. Kept on the view so a refresh never bumps
      * you back to the first tab. */
     this.activeTabId = null;
+    this.arranging = null;
+    this.unpack = null;
   }
   getViewType() {
     return VIEW_TYPE_DASH;
@@ -7865,10 +8172,14 @@ var DashView = class extends import_obsidian43.ItemView {
     this.contentEl.empty();
   }
   teardown() {
-    var _a, _b;
+    var _a, _b, _c, _d;
+    (_a = this.arranging) == null ? void 0 : _a.destroy();
+    this.arranging = null;
+    (_b = this.unpack) == null ? void 0 : _b.call(this);
+    this.unpack = null;
     for (const m of this.mounted) {
       try {
-        (_b = (_a = m.panel).unmount) == null ? void 0 : _b.call(_a);
+        (_d = (_c = m.panel).unmount) == null ? void 0 : _d.call(_c);
       } catch (e) {
       }
     }
@@ -7882,7 +8193,7 @@ var DashView = class extends import_obsidian43.ItemView {
     root.dataset.theme = this.plugin.settings.theme;
     this.renderChrome(root);
     const s = this.plugin.settings;
-    const tabsActive = s.tabs.length > 0 && (import_obsidian43.Platform.isMobile ? s.mobileTabs : s.desktopTabs);
+    const tabsActive = s.tabs.length > 0 && (import_obsidian44.Platform.isMobile ? s.mobileTabs : s.desktopTabs);
     let visible = null;
     if (tabsActive) {
       if (!this.activeTabId || !s.tabs.some((t) => t.id === this.activeTabId)) this.activeTabId = this.defaultTabId(s);
@@ -7899,6 +8210,7 @@ var DashView = class extends import_obsidian43.ItemView {
     if (layout.configured) {
       this.grid.addClass("dash-grid-cols");
       this.grid.style.setProperty("--dash-cols", String(layout.columns));
+      this.unpack = packGrid(this.grid);
     }
     for (const panel of panels) {
       const host = this.grid.createDiv({ cls: "dash-panel" });
@@ -7946,9 +8258,44 @@ var DashView = class extends import_obsidian43.ItemView {
     const brand = header.createDiv({ cls: "dash-brand" });
     brand.appendChild(dashMark());
     brand.createDiv({ cls: "dash-brand-name", text: "Daily Dashboard" });
-    const refresh = header.createEl("button", { cls: "dash-icon-btn", attr: { "aria-label": "Refresh" } });
-    (0, import_obsidian43.setIcon)(refresh, "refresh-cw");
+    const tools = header.createDiv({ cls: "dash-topbar-tools" });
+    const arrange = tools.createEl("button", { cls: "dash-icon-btn", attr: { "aria-label": "Arrange cards" } });
+    (0, import_obsidian44.setIcon)(arrange, "move");
+    arrange.addEventListener("click", () => this.startArrange());
+    const refresh = tools.createEl("button", { cls: "dash-icon-btn", attr: { "aria-label": "Refresh" } });
+    (0, import_obsidian44.setIcon)(refresh, "refresh-cw");
     refresh.addEventListener("click", () => void this.refreshPanels("manual"));
+  }
+  /** Drag to move and resize cards. Saves through the same path as the
+   * settings tab (settings + the synced layout file), and only on Done with a
+   * real change. */
+  startArrange() {
+    if (this.arranging || !this.grid) return;
+    const s = this.plugin.settings;
+    this.arranging = new ArrangeMode({
+      root: this.contentEl,
+      grid: this.grid,
+      cards: this.mounted.map((m) => ({ id: m.panel.id, host: m.host, title: m.panel.title })),
+      model: { order: [...s.panelOrder], columns: { ...s.panelColumns }, spans: { ...s.panelSpans } },
+      configured: this.grid.hasClass("dash-grid-cols"),
+      wide: window.matchMedia("(min-width: 700px)").matches,
+      onDone: (m, changed) => {
+        this.arranging = null;
+        void (async () => {
+          if (changed) {
+            s.panelOrder = m.order;
+            s.panelColumns = m.columns;
+            s.panelSpans = m.spans;
+            await this.plugin.persistLayout();
+          }
+          await this.build();
+        })();
+      },
+      onCancel: () => {
+        this.arranging = null;
+        void this.build();
+      }
+    });
   }
   async mountPanel(panel, host, ctx) {
     host.empty();
@@ -8017,12 +8364,12 @@ function dashMark() {
 }
 
 // src/agenda-log.ts
-var import_obsidian44 = require("obsidian");
+var import_obsidian45 = require("obsidian");
 var AGENDA_HEADING = "Agenda";
 var AGENDA_MARKER = "%% agenda-log %%";
 async function logAgendaToDailyNote(plugin) {
   const s = plugin.settings;
-  const today4 = (0, import_obsidian44.moment)().format("YYYY-MM-DD");
+  const today4 = (0, import_obsidian45.moment)().format("YYYY-MM-DD");
   const items = [];
   for (const cal of s.agendaUrls) {
     const cache = plugin.agendaCache[cal.url];
@@ -8037,24 +8384,24 @@ async function logAgendaToDailyNote(plugin) {
     items.push(localEventToAgendaItem(ev));
   }
   if (items.length === 0) {
-    new import_obsidian44.Notice("Nothing on today's agenda.");
+    new import_obsidian45.Notice("Nothing on today's agenda.");
     return;
   }
   items.sort((a, b) => a.sortKey - b.sortKey);
   for (const it of items) {
-    const time = it.allDay ? "00:00" : (0, import_obsidian44.moment)(it.startMs).format("HH:mm");
+    const time = it.allDay ? "00:00" : (0, import_obsidian45.moment)(it.startMs).format("HH:mm");
     const when = it.allDay ? "all-day" : it.timeLabel || time;
     const loc = it.location ? ` @ ${it.location}` : "";
     const line = `- ${time} ${it.summary}${loc}${it.allDay ? " (all-day)" : ` (${when})`}`;
     await appendDailyLogLine(plugin.app, line, { heading: AGENDA_HEADING, marker: AGENDA_MARKER, time });
   }
-  new import_obsidian44.Notice(`Logged ${items.length} agenda item${items.length === 1 ? "" : "s"} to today's note.`);
+  new import_obsidian45.Notice(`Logged ${items.length} agenda item${items.length === 1 ? "" : "s"} to today's note.`);
 }
 
 // src/main.ts
 var LEGACY_PANELS = ["clock", "verse", "todo", "agenda", "journal", "meals", "search", "calendar", "secondbrain", "places"];
 var DIRECTIVES_SYNC_GRACE_MS = 3e4;
-var DailyDashPlugin = class extends import_obsidian45.Plugin {
+var DailyDashPlugin = class extends import_obsidian46.Plugin {
   constructor() {
     super(...arguments);
     this.settings = DEFAULT_SETTINGS;
@@ -8287,12 +8634,12 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
         const f = this.app.vault.getAbstractFileByPath(path);
         const lines = [
           `File: ${path}`,
-          `On disk: ${f instanceof import_obsidian45.TFile ? `yes (${(await this.app.vault.read(f).catch(() => "")).length} bytes)` : "no"}`,
+          `On disk: ${f instanceof import_obsidian46.TFile ? `yes (${(await this.app.vault.read(f).catch(() => "")).length} bytes)` : "no"}`,
           `In memory: ${this.directives.getItems().length} to-dos`,
           `Backup on this device: ${((_a = this.data.directivesBackup) != null ? _a : []).length}`,
           `Last load: ${this.directives.lastStatus}`
         ];
-        new import_obsidian45.Notice(lines.join("\n"), 15e3);
+        new import_obsidian46.Notice(lines.join("\n"), 15e3);
       }
     });
     this.addCommand({
@@ -8302,13 +8649,13 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
         var _a;
         const backup = (_a = this.data.directivesBackup) != null ? _a : [];
         if (backup.length === 0) {
-          new import_obsidian45.Notice("There's no to-do backup on this device to restore from.");
+          new import_obsidian46.Notice("There's no to-do backup on this device to restore from.");
           return;
         }
         this.directives.setItems(backup.map((t) => ({ ...t })));
         await this.directives.save();
         this.refreshOpenViews("manual");
-        new import_obsidian45.Notice(`Restored ${backup.length} to-do${backup.length === 1 ? "" : "s"}.`);
+        new import_obsidian46.Notice(`Restored ${backup.length} to-do${backup.length === 1 ? "" : "s"}.`);
       }
     });
   }
@@ -8316,12 +8663,12 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
   async completeNextTodo() {
     const inst = this.todos.firstPending();
     if (!inst) {
-      new import_obsidian45.Notice("Nothing left to do today. \u{1F389}");
+      new import_obsidian46.Notice("Nothing left to do today. \u{1F389}");
       return;
     }
     await this.todos.toggleComplete(inst.item.id);
     this.refreshOpenViews("vault");
-    new import_obsidian45.Notice(`Done: ${inst.item.text}`);
+    new import_obsidian46.Notice(`Done: ${inst.item.text}`);
   }
   promptJournal(field) {
     new PromptModal(
@@ -8337,13 +8684,13 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
       const wrote = await appendToDailyField(this.app, spec, text, label);
       if (wrote) {
         this.refreshOpenViews("vault");
-        new import_obsidian45.Notice(`Saved to ${label}.`);
+        new import_obsidian46.Notice(`Saved to ${label}.`);
       } else {
-        new import_obsidian45.Notice(`Nothing was saved \u2014 there's no text, or today's note couldn't be found.`);
+        new import_obsidian46.Notice(`Nothing was saved \u2014 there's no text, or today's note couldn't be found.`);
       }
     } catch (e) {
       console.error("Daily Dashboard: journal write failed", e);
-      new import_obsidian45.Notice("That couldn't be saved. Please try again.");
+      new import_obsidian46.Notice("That couldn't be saved. Please try again.");
     }
   }
   /** `obsidian://daily-dash?action=…` — headless with `text`, falls back to the
@@ -8365,7 +8712,7 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
         if (text) {
           await this.todos.add({ text });
           done();
-          new import_obsidian45.Notice(`Added to-do: ${text}`);
+          new import_obsidian46.Notice(`Added to-do: ${text}`);
         } else {
           new TodoEditModal2(this.app, this.todos, void 0, done).open();
         }
@@ -8374,7 +8721,7 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
       case "log": {
         const field = ((_c = params.field) != null ? _c : "").toLowerCase();
         if (!isJournalField(field)) {
-          new import_obsidian45.Notice("Unknown journal section. Use braindump, journal, or tomorrow.");
+          new import_obsidian46.Notice("Unknown journal section. Use braindump, journal, or tomorrow.");
           return;
         }
         const text = ((_d = params.text) != null ? _d : "").trim();
@@ -8385,17 +8732,17 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
       case "add-event": {
         const summary = ((_f = (_e = params.summary) != null ? _e : params.text) != null ? _f : "").trim();
         if (summary) {
-          const date = /^\d{4}-\d{2}-\d{2}$/.test((_g = params.date) != null ? _g : "") ? params.date : (0, import_obsidian45.moment)().format("YYYY-MM-DD");
+          const date = /^\d{4}-\d{2}-\d{2}$/.test((_g = params.date) != null ? _g : "") ? params.date : (0, import_obsidian46.moment)().format("YYYY-MM-DD");
           const start = params.start || void 0;
           await this.addLocalEvent({ summary, date, start, end: start && params.end ? params.end : void 0 });
-          new import_obsidian45.Notice(`Added event: ${summary}`);
+          new import_obsidian46.Notice(`Added event: ${summary}`);
         } else {
           new LocalEventModal(this.app, friendlyLocalEvents(this), void 0, done).open();
         }
         return;
       }
       default:
-        new import_obsidian45.Notice("Daily Dashboard didn't recognise that link.");
+        new import_obsidian46.Notice("Daily Dashboard didn't recognise that link.");
     }
   }
   // ------------------------------------------------------------- data
@@ -8642,7 +8989,7 @@ var DailyDashPlugin = class extends import_obsidian45.Plugin {
    * over on a dashboard left open overnight. */
   scheduleMidnight() {
     if (this.midnightTimer !== null) window.clearTimeout(this.midnightTimer);
-    const msToMidnight = (0, import_obsidian45.moment)().endOf("day").valueOf() - Date.now() + 2e3;
+    const msToMidnight = (0, import_obsidian46.moment)().endOf("day").valueOf() - Date.now() + 2e3;
     this.midnightTimer = window.setTimeout(() => {
       this.midnightTimer = null;
       this.refreshOpenViews("vault");
