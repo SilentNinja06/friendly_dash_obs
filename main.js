@@ -3783,7 +3783,7 @@ var THEMES = [
   {
     id: "geometric-slate",
     label: "Geometric Slate",
-    blurb: "Geometric's sharp edges and thick rules, toned down: soft greys and muted, dusty blues in place of the oranges and yellows."
+    blurb: "Geometric's sharp edges and thick rules, toned down: soft greys and muted, dusty blues, with pastel pink for anything overdue. No oranges or yellows."
   }
 ];
 var DEFAULT_THEME = "midnight";
