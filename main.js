@@ -3779,6 +3779,11 @@ var THEMES = [
     id: "geometric",
     label: "Geometric",
     blurb: "Bold and graphic \u2014 vermilion, ochre, and cobalt blocks with sharp edges and thick rules."
+  },
+  {
+    id: "geometric-slate",
+    label: "Geometric Slate",
+    blurb: "Geometric's sharp edges and thick rules, toned down: soft greys and muted, dusty blues in place of the oranges and yellows."
   }
 ];
 var DEFAULT_THEME = "midnight";

@@ -118,6 +118,31 @@
 	--dash-warning: #e8b33c; --dash-danger: #b8342a; --dash-on-accent: #ffffff;
 }
 
+/* ========================= GEOMETRIC SLATE ========================= */
+/* Geometric's shapes (zero radius, thick rules, uppercase) in greys and muted
+ * blues. Warnings stay distinguishable but desaturated. */
+.dash-root[data-theme="geometric-slate"] {
+	--dash-radius: 0px;
+	--dash-rule-weight: 2px;
+	--dash-font-display: "Futura", "Century Gothic", "Helvetica Neue", Arial, sans-serif;
+	--dash-font-body: "Helvetica Neue", Arial, sans-serif;
+	--dash-placard-transform: uppercase;
+	--dash-placard-spacing: 0.08em;
+	--dash-cal-1: #3f5f84; --dash-cal-2: #8a939e; --dash-cal-3: #6f8fb3; --dash-cal-4: #6d8580;
+	--dash-cal-5: #2f4a6b; --dash-cal-6: #a5aeb9; --dash-cal-7: #56789b; --dash-cal-8: #7b7f99;
+	/* light */
+	--dash-bg: #e4e6ea; --dash-surface: #ffffff; --dash-surface-alt: #eceef1;
+	--dash-text: #1b1f25; --dash-text-muted: #59606a; --dash-border: #d2d6dc;
+	--dash-accent: #3f5f84; --dash-accent-2: #6b7480; --dash-accent-3: #56789b;
+	--dash-warning: #7a6f55; --dash-danger: #9a4b4b; --dash-on-accent: #ffffff;
+}
+.theme-dark .dash-root[data-theme="geometric-slate"] {
+	--dash-bg: #111418; --dash-surface: #1b1f25; --dash-surface-alt: #23282f;
+	--dash-text: #e4e8ee; --dash-text-muted: #939ba6; --dash-border: #2f353e;
+	--dash-accent: #7f9cc0; --dash-accent-2: #8d96a2; --dash-accent-3: #6688ab;
+	--dash-warning: #b0a585; --dash-danger: #c07a7a; --dash-on-accent: #111418;
+}
+
 /* ------------------------------------------------------------------- shell */
 
 .dash-root {
