@@ -389,7 +389,7 @@ export class DashSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Panels")
 			.setDesc(
-				"Every panel is a separate module — turn on only the ones you want, and reorder them. On the desktop you can also put each panel in a column (1–3) and give it a span; leave everything at column 1 for the default packed layout. A phone always stacks panels in this order."
+				"Every panel is a separate module — turn on only the ones you want, and reorder them. On the desktop you can also put each panel in a column (1–3) and give it a span; leave everything at column 1 for the default packed layout. A phone always stacks panels in this order. You can also do this by dragging: tap the move button at the top of the dashboard."
 			)
 			.setHeading();
 

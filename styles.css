@@ -766,6 +766,10 @@
 		gap: 14px;
 	}
 	.dash-grid.dash-grid-cols .dash-panel { margin-bottom: 0; break-inside: auto; }
+	/* Pack like the default layout: cards take as many 4px rows as they are
+	 * tall (set by packGrid in arrangeMode.ts), so short cards don't leave gaps. */
+	.dash-grid.dash-grid-cols { grid-auto-rows: 4px; row-gap: 0; }
+	.dash-grid.dash-grid-cols > .dash-panel { margin-bottom: 14px; }
 }
 
 .dash-settings-tab-list { margin-bottom: 8px; }
@@ -1158,4 +1162,56 @@
 	text-transform: uppercase;
 	padding: 7px 14px;
 	background-image: none;
+}
+
+/* ------------------------------------------------------------ arrange mode */
+/* Drag a card's handle to move it; drag its right edge to resize (arrangeMode.ts). */
+.dash-topbar-tools { display: flex; gap: 8px; }
+.dash-arrange-bar {
+	display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+	max-width: 1600px; margin: 0 auto 14px; padding: 10px 14px;
+	background: var(--dash-surface); border: var(--dash-rule-weight) dashed var(--dash-accent); border-radius: var(--dash-radius);
+}
+.dash-arrange-hint { color: var(--dash-text-muted); font-size: 0.88em; flex: 1 1 240px; }
+.dash-arrange-btns { display: flex; gap: 8px; flex: none; }
+.dash-arranging .dash-grid { position: relative; }
+.dash-arranging .dash-panel { position: relative; }
+.dash-arrange-overlay {
+	position: absolute; inset: 0; z-index: 5;
+	background: color-mix(in srgb, var(--dash-bg) 40%, transparent);
+	outline: 1px dashed var(--dash-accent); outline-offset: -1px;
+}
+.dash-arrange-grip {
+	position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 6px;
+	max-width: calc(100% - 40px); padding: 6px 10px;
+	background: var(--dash-surface-alt); color: var(--dash-text);
+	border: var(--dash-rule-weight) solid var(--dash-border); border-radius: var(--dash-radius);
+	font-size: 0.8em; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.dash-arrange-grip:active { cursor: grabbing; }
+.dash-arrange-grip-icon { display: inline-flex; color: var(--dash-text-muted); }
+.dash-arrange-grip-icon svg { width: 16px; height: 16px; }
+.dash-arrange-grip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-arrange-grip-title[data-span]:not([data-span=""])::after { content: " · " attr(data-span); color: var(--dash-text-muted); }
+.dash-arrange-resize {
+	position: absolute; top: 0; right: 0; bottom: 0; width: 22px;
+	display: flex; align-items: center; justify-content: center;
+	cursor: ew-resize; touch-action: none;
+}
+.dash-arrange-resize-bar { width: 4px; height: 44px; max-height: 60%; border-radius: 2px; background: var(--dash-accent); opacity: 0.6; }
+.dash-arrange-resize:hover .dash-arrange-resize-bar, .dash-panel.is-resizing .dash-arrange-resize-bar { opacity: 1; }
+.dash-panel.is-dragging { opacity: 0.35; }
+.dash-panel.is-resizing .dash-arrange-overlay { outline: 2px solid var(--dash-accent); }
+.dash-arrange-guides {
+	position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+	column-gap: inherit; pointer-events: none;
+}
+.dash-arrange-guide { border: 1px dashed var(--dash-border); border-radius: var(--dash-radius); min-height: 160px; }
+.dash-arrange-guide.is-target { border-color: var(--dash-accent); background: color-mix(in srgb, var(--dash-accent) 8%, transparent); }
+.dash-arrange-drop { position: absolute; display: none; height: 4px; border-radius: 2px; background: var(--dash-accent); z-index: 6; pointer-events: none; }
+.dash-arrange-drop.is-shown { display: block; }
+.dash-arrange-ghost {
+	position: fixed; z-index: 9999; pointer-events: none; padding: 6px 10px;
+	background: var(--dash-accent); color: var(--dash-on-accent); border-radius: var(--dash-radius);
+	font-size: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
